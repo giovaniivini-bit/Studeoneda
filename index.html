@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oneda Studio | Análise de Produtos, Custos & PDV</title>
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            accent: '#06b6d4',
+                            emerald: '#10b981',
+                            rose: '#f43f5e',
+                            amber: '#f59e0b',
+                            gold: '#fbbf24'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        heading: ['Outfit', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-[#070c18] text-slate-100 font-sans min-h-screen antialiased selection:bg-indigo-500 selection:text-white pb-20">
+
+    <!-- Ambient background gradient spheres -->
+    <div class="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] bg-indigo-600/15 rounded-full blur-3xl pointer-events-none -z-10 animate-pulse"></div>
+    <div class="fixed top-[40%] right-[-10%] w-[600px] h-[600px] bg-cyan-600/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+    <div class="fixed bottom-[-10%] left-[20%] w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-40 backdrop-blur-xl bg-[#0b1021]/90 border-b border-slate-800/80 px-4 lg:px-8 py-3 shadow-2xl">
+        <div class="max-w-[1700px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 p-[2px] shadow-lg shadow-indigo-500/25 flex-shrink-0">
+                    <div class="w-full h-full bg-[#0d1424] rounded-[10px] flex items-center justify-center">
+                        <i class="fa-solid fa-shirt text-lg bg-gradient-to-r from-indigo-400 to-cyan-300 bg-clip-text text-transparent"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-heading font-extrabold text-xl lg:text-2xl text-white tracking-tight">Oneda <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Studio</span></h1>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">PRO</span>
+                        <!-- Google Sheets Status Badge -->
+                        <span id="sheet-sync-status" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>Google Sheets Conectado</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Análise Estratégica de Produtos &bull; Custo Oneda vs. PDV (Cliente)</p>
+                </div>
+            </div>
+
+            <!-- View switcher tabs -->
+            <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 self-start md:self-auto overflow-x-auto max-w-full gap-1">
+                <button onclick="switchView('cards')" id="tab-cards" class="view-tab active flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-grip"></i> <span>Cards com Fotos</span>
+                </button>
+                <button onclick="switchView('grouped-price')" id="tab-grouped-price" class="view-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-tags text-emerald-400"></i> <span>Por PDV (Cliente)</span>
+                </button>
+                <button onclick="switchView('table')" id="tab-table" class="view-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-table-list"></i> <span>Tabela Analítica</span>
+                </button>
+                <button onclick="switchView('charts')" id="tab-charts" class="view-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-chart-pie"></i> <span>Gráficos</span>
+                </button>
+                <button onclick="switchView('simulator')" id="tab-simulator" class="view-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-calculator"></i> <span>Simulador</span>
+                </button>
+                <button onclick="switchView('comparator')" id="tab-comparator" class="view-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all whitespace-nowrap relative">
+                    <i class="fa-solid fa-code-compare"></i> <span>Comparar</span>
+                    <span id="compare-badge" class="hidden absolute -top-1 -right-1 bg-cyan-500 text-black text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">0</span>
+                </button>
+            </div>
+
+            <!-- Global Action buttons (Sync with Google Sheets, Excel, Print) -->
+            <div class="flex items-center gap-2">
+                <button onclick="syncGoogleSheets(true)" id="btn-sync-sheets" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-600/25" title="Recarregar dados mais recentes da planilha do Google Drive">
+                    <i class="fa-solid fa-rotate text-xs" id="sync-icon"></i>
+                    <span>Sincronizar Planilha</span>
+                </button>
+                <a href="https://docs.google.com/spreadsheets/d/1LzVJZX4CyOxFRUqRqbfYcICpGeZEpq1Qun54QbCsEr8/edit?usp=sharing" target="_blank" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 text-xs font-semibold transition" title="Abrir planilha no Google Drive para editar produtos">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    <span>Planilha</span>
+                </a>
+                <button onclick="exportToExcel()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition" title="Exportar dados filtrados para Excel">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Excel</span>
+                </button>
+                <button onclick="window.print()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold transition" title="Imprimir catálogo / Salvar em PDF">
+                    <i class="fa-solid fa-print"></i>
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <div class="max-w-[1700px] mx-auto px-4 lg:px-8 mt-6">
+
+        <!-- ========================================================================= -->
+        <!-- BOTÕES PRINCIPAIS EM ALTA EVIDÊNCIA: TIME, TIPO E RANKING (GRANDES)       -->
+        <!-- ========================================================================= -->
+        <section class="glass p-4 sm:p-5 rounded-3xl border-2 border-indigo-500/40 shadow-2xl mb-6 bg-gradient-to-r from-indigo-950/40 via-slate-900/90 to-purple-950/40">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                
+                <!-- 1. TIME (GRANDE) -->
+                <div class="md:col-span-4 bg-slate-900/90 p-3.5 rounded-2xl border border-indigo-500/40 flex flex-col justify-between shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-users text-sm text-indigo-400"></i> TIME (Coleção)
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-mono" id="time-count-badge">Carregando...</span>
+                    </div>
+                    <select id="filter-time" onchange="applyFilters()" class="w-full bg-indigo-950/60 border-2 border-indigo-500/60 rounded-xl px-4 py-3 text-sm lg:text-base font-extrabold text-white focus:outline-none focus:border-cyan-400 transition cursor-pointer shadow-inner">
+                        <option value="all">TODOS OS TIMES</option>
+                    </select>
+                </div>
+
+                <!-- 2. TIPO (GRANDE - COLUNA B DA PLANILHA) -->
+                <div class="md:col-span-4 bg-slate-900/90 p-3.5 rounded-2xl border border-cyan-500/40 flex flex-col justify-between shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-layer-group text-sm text-cyan-400"></i> TIPO DE PRODUTO (Coluna B)
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-mono" id="tipo-count-badge">Carregando...</span>
+                    </div>
+                    <select id="filter-tipo" onchange="applyFilters()" class="w-full bg-cyan-950/60 border-2 border-cyan-500/60 rounded-xl px-4 py-3 text-sm lg:text-base font-extrabold text-white focus:outline-none focus:border-indigo-400 transition cursor-pointer shadow-inner">
+                        <option value="all">TODOS OS TIPOS (TOP, BOTTON...)</option>
+                    </select>
+                </div>
+
+                <!-- 3. BOTÃO RANKING GERAL (SUPER PROMINENTE & GRANDE) -->
+                <div class="md:col-span-4 flex items-stretch">
+                    <button onclick="switchView('ranking')" id="btn-hero-ranking" class="w-full rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black p-4 flex items-center justify-between transition-all transform hover:scale-[1.02] shadow-xl shadow-amber-500/25 group cursor-pointer border-2 border-amber-300/80">
+                        <div class="flex items-center gap-3 text-left">
+                            <div class="w-12 h-12 rounded-xl bg-black/15 flex items-center justify-center text-2xl text-slate-950 flex-shrink-0 group-hover:rotate-12 transition-transform">
+                                <i class="fa-solid fa-trophy"></i>
+                            </div>
+                            <div>
+                                <span class="text-[11px] uppercase tracking-wider block font-extrabold opacity-80">Mais Vendidos &bull; Giro</span>
+                                <h3 class="text-lg lg:text-xl font-black font-heading tracking-tight leading-tight">RANKING POR PRODUTO</h3>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-arrow-right text-xl opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all"></i>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Executive Summary KPI Cards (Nomenclaturas Atualizadas) -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 mb-6" id="kpi-container">
+            <!-- Total Lotes -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-indigo-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">Lotes / Itens</span>
+                    <i class="fa-solid fa-layer-group text-xs text-indigo-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-white" id="kpi-total-items">611</div>
+                <div class="text-[10px] text-slate-400 mt-0.5"><span id="kpi-unique-skus" class="text-indigo-300 font-semibold">199</span> SKUs únicos</div>
+            </div>
+
+            <!-- Volume de Peças -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">Volume Total</span>
+                    <i class="fa-solid fa-boxes-stacked text-xs text-cyan-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-cyan-300" id="kpi-total-qtde">0</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">peças totais</div>
+            </div>
+
+            <!-- Custo Oneda Médio (Unitário) -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-rose-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">Custo Oneda</span>
+                    <i class="fa-solid fa-tags text-xs text-rose-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-rose-300" id="kpi-avg-cost">R$ 0,00</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">médio unitário</div>
+            </div>
+
+            <!-- PDV (Cliente) Médio -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-emerald-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">PDV (Cliente)</span>
+                    <i class="fa-solid fa-hand-holding-dollar text-xs text-emerald-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-emerald-300" id="kpi-avg-price">R$ 0,00</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">médio de venda</div>
+            </div>
+
+            <!-- Markup Médio -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-amber-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">Markup Médio</span>
+                    <i class="fa-solid fa-arrow-trend-up text-xs text-amber-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-amber-300" id="kpi-avg-markup">0.00x</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Margem: <span id="kpi-avg-margin" class="text-emerald-400 font-semibold">0%</span></div>
+            </div>
+
+            <!-- Custo Total Oneda -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-purple-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">Custo Total Oneda</span>
+                    <i class="fa-solid fa-money-bill-transfer text-xs text-purple-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-purple-300" id="kpi-total-cost">R$ 0,0M</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">investimento total</div>
+            </div>
+
+            <!-- PDV Total (Faturamento Estimado) -->
+            <div class="kpi-card glass p-3.5 rounded-2xl border border-slate-800/80 hover:border-indigo-500/40 transition">
+                <div class="flex items-center justify-between text-slate-400 mb-1">
+                    <span class="text-[11px] font-medium tracking-wide uppercase">PDV Total (Fat.)</span>
+                    <i class="fa-solid fa-chart-line text-xs text-indigo-400"></i>
+                </div>
+                <div class="text-xl font-bold font-heading text-indigo-300" id="kpi-total-revenue">R$ 0,0M</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Lucro: <span id="kpi-total-profit" class="text-emerald-400 font-semibold">R$ 0,0M</span></div>
+            </div>
+        </section>
+
+        <!-- Filters & Search Control Station -->
+        <section class="glass p-4 rounded-2xl border border-slate-800 mb-6 space-y-3.5 shadow-xl">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+                
+                <!-- Main Search Bar -->
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="search-input" oninput="applyFilters()" placeholder="Buscar por SKU (ex: 01.16.11.0314), descrição, time (T54), tipo (TOP, BOTTON), OP..." class="w-full pl-10 pr-9 py-2.5 bg-slate-900/90 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition">
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Dropdowns and Sort Options -->
+                <div class="flex flex-wrap items-center gap-2">
+                    
+                    <!-- ORDENAÇÃO PROMINENTE -->
+                    <div class="flex items-center gap-1.5 bg-indigo-950/40 border border-indigo-500/30 px-2 py-1 rounded-xl">
+                        <span class="text-[11px] font-semibold text-indigo-300 flex items-center gap-1"><i class="fa-solid fa-arrow-down-short-wide"></i> Ordenar:</span>
+                        <select id="sort-by" onchange="applyFilters()" class="bg-slate-900 border border-indigo-500/40 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-indigo-400">
+                            <option value="senha-desc">PDV (Cliente) (Maior &rarr; Menor)</option>
+                            <option value="senha-asc">PDV (Cliente) (Menor &rarr; Maior)</option>
+                            <option value="preco-desc">Custo Oneda (Maior &rarr; Menor)</option>
+                            <option value="preco-asc">Custo Oneda (Menor &rarr; Maior)</option>
+                            <option value="markup-desc">Markup Multiplicador (Maior &rarr; Menor)</option>
+                            <option value="markup-asc">Markup Multiplicador (Menor &rarr; Maior)</option>
+                            <option value="margin-desc">Margem Bruta % (Maior &rarr; Menor)</option>
+                            <option value="qtde-desc" selected>Volume / Qtde Peças (Maior &rarr; Menor)</option>
+                            <option value="qtde-asc">Volume / Qtde Peças (Menor &rarr; Maior)</option>
+                            <option value="profit-desc">Lucro Total do Lote (R$)</option>
+                            <option value="code-asc">Código SKU (A &rarr; Z)</option>
+                        </select>
+                    </div>
+
+                    <!-- Filtro por PDV (Cliente) Exato -->
+                    <select id="filter-exact-price" onchange="applyFilters()" class="bg-slate-900/90 border border-emerald-500/40 rounded-xl px-3 py-2.5 text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400">
+                        <option value="all">PDV (Cliente): Todos</option>
+                    </select>
+
+                    <select id="filter-category" onchange="applyFilters()" class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                        <option value="all">Categorias (Todas)</option>
+                    </select>
+
+                    <select id="filter-margin" onchange="applyFilters()" class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                        <option value="all">Todas as Margens</option>
+                        <option value="high">Margem Alta (> 60%)</option>
+                        <option value="medium">Margem Média (40% a 60%)</option>
+                        <option value="low">Margem Baixa (< 40%)</option>
+                    </select>
+
+                    <!-- Grid Layout Size Controls (Cards por linha) -->
+                    <div class="flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 px-2 py-1 rounded-xl text-xs" id="grid-size-controls">
+                        <span class="text-slate-400 text-[11px] mr-1"><i class="fa-solid fa-table-columns"></i> Layout:</span>
+                        <button onclick="setGridColumns(2)" id="btn-grid-2" class="px-2 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition" title="2 Fichas por linha (Fichas Grandes)">2 por linha</button>
+                        <button onclick="setGridColumns(3)" id="btn-grid-3" class="px-2 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition" title="3 Fichas por linha (Recomendado)">3 por linha</button>
+                        <button onclick="setGridColumns(4)" id="btn-grid-4" class="px-2 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition" title="4 Fichas por linha">4 por linha</button>
+                    </div>
+
+                    <button onclick="resetFilters()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-medium transition" title="Limpar todos os filtros">
+                        <i class="fa-solid fa-rotate-left mr-1"></i> Limpar
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- PDV (Cliente) - Pílulas de Acesso Rápido -->
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80 text-xs" id="price-pills-container">
+                <span class="text-emerald-400 font-semibold text-[11px] mr-1 flex items-center gap-1">
+                    <i class="fa-solid fa-tags text-xs"></i> PDV (Cliente):
+                </span>
+                <button onclick="setExactPricePill('all')" class="price-pill active px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white transition">Todos</button>
+                <!-- Dynamically loaded pills -->
+                <div id="dynamic-price-pills" class="flex flex-wrap gap-1.5"></div>
+
+                <div class="ml-auto text-slate-400 text-xs">
+                    Exibindo <span id="filtered-count" class="font-bold text-white">0</span> lotes (<span id="filtered-qtde" class="font-bold text-cyan-400">0</span> peças)
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN VIEW 1: PRODUCT CARDS GRID (DEFAULT - 2 a 3 POR LINHA COM FICHA INTEIRA) -->
+        <main id="view-cards" class="view-content">
+            <div id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Cards will be rendered dynamically by JavaScript -->
+            </div>
+            <div id="cards-empty" class="hidden py-16 text-center glass rounded-2xl border border-slate-800">
+                <i class="fa-solid fa-box-open text-4xl text-slate-600 mb-3"></i>
+                <h3 class="text-base font-bold text-white">Nenhum produto encontrado</h3>
+                <p class="text-xs text-slate-400 mt-1">Tente ajustar seus termos de busca ou filtros aplicados.</p>
+                <button onclick="resetFilters()" class="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs font-semibold text-white transition">Redefinir Filtros</button>
+            </div>
+        </main>
+
+        <!-- MAIN VIEW 2: RANKING POR PRODUTO -->
+        <main id="view-ranking" class="view-content hidden space-y-6">
+            <div class="glass p-5 rounded-3xl border border-amber-500/30 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-2xl text-amber-400">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-xl font-extrabold font-heading text-white">Ranking Geral por Modelo (SKU)</h2>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30" id="ranking-sku-count">Carregando...</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Soma total de volume acumulado de todos os lotes por produto, do mais vendido ao menos vendido.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Layout Switcher for Ranking -->
+                    <div class="flex items-center gap-1 bg-slate-900/90 border border-amber-500/30 px-2 py-1 rounded-xl text-xs">
+                        <span class="text-amber-300 font-semibold text-[11px] mr-1"><i class="fa-solid fa-image"></i> Exibição:</span>
+                        <button onclick="setRankingLayout('cards')" id="btn-ranking-cards" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">Cards Grandes</button>
+                        <button onclick="setRankingLayout('list')" id="btn-ranking-list" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Lista com Foto</button>
+                    </div>
+
+                    <!-- Botões de Impressão Rápida / PDF (Top 10, Top 20, Todos) -->
+                    <div class="flex items-center gap-1 bg-indigo-950/70 border border-indigo-500/40 p-1 rounded-xl text-xs">
+                        <span class="text-indigo-300 font-bold text-[11px] px-1.5 flex items-center gap-1">
+                            <i class="fa-solid fa-print"></i> Imprimir / PDF:
+                        </span>
+                        <button onclick="printRanking(10)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow" title="Imprimir relatório do TOP 10 Mais Vendidos">
+                            Top 10
+                        </button>
+                        <button onclick="printRanking(20)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow" title="Imprimir relatório do TOP 20 Mais Vendidos">
+                            Top 20
+                        </button>
+                        <button onclick="printRanking('all')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition" title="Imprimir ranking completo com todos os produtos">
+                            Todos
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 rounded-xl text-xs">
+                        <span class="text-slate-400 text-[11px]">Critério:</span>
+                        <select id="ranking-sort" onchange="renderRanking()" class="bg-transparent text-amber-300 font-bold focus:outline-none cursor-pointer">
+                            <option value="qtde-desc" class="bg-slate-900 text-white">Mais Vendidos (Maior Volume)</option>
+                            <option value="qtde-asc" class="bg-slate-900 text-white">Menos Vendidos (Baixo Giro)</option>
+                            <option value="revenue-desc" class="bg-slate-900 text-white">Maior PDV Total / Fat. (R$)</option>
+                            <option value="profit-desc" class="bg-slate-900 text-white">Maior Lucro Bruto (R$)</option>
+                            <option value="lots-desc" class="bg-slate-900 text-white">Mais Pedidos (Mais Lotes)</option>
+                            <option value="margin-desc" class="bg-slate-900 text-white">Melhor Margem Bruta (%)</option>
+                        </select>
+                    </div>
+
+                    <button onclick="exportRankingToExcel()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Excel</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Podium Top 3 Highlights -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="ranking-podium"></div>
+
+            <!-- Full Ranking List Cards -->
+            <div id="ranking-list" class="space-y-3"></div>
+        </main>
+
+        <!-- MAIN VIEW 3: GROUPED BY PDV (CLIENTE) -->
+        <main id="view-grouped-price" class="view-content hidden space-y-10">
+            <div id="grouped-price-container" class="space-y-10"></div>
+        </main>
+
+        <!-- MAIN VIEW 4: ANALYTICAL TABLE -->
+        <main id="view-table" class="view-content hidden">
+            <div class="glass rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+                
+                <div class="p-3.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-slate-300"><i class="fa-solid fa-list-check text-indigo-400 mr-1"></i> Tabela Detalhada com Fotos</span>
+                        <span class="text-slate-500">|</span>
+                        <span class="text-slate-400">Clique no cabeçalho para ordenar</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 text-xs">Itens por página:</span>
+                        <select id="table-page-size" onchange="changePageSize()" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                            <option value="all">Todos</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse" id="products-table">
+                        <thead>
+                            <tr class="bg-slate-900/95 border-b border-slate-800 text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
+                                <th class="p-3 w-16 text-center">Ficha</th>
+                                <th class="p-3 cursor-pointer hover:text-white transition" onclick="sortTableBy('time')">
+                                    Time <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 cursor-pointer hover:text-white transition" onclick="sortTableBy('tipo')">
+                                    Tipo (Col B) <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 cursor-pointer hover:text-white transition" onclick="sortTableBy('code')">
+                                    Código SKU <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 cursor-pointer hover:text-white transition" onclick="sortTableBy('desc')">
+                                    Descrição do Produto <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('qtde')">
+                                    Quantidade <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('preco')">
+                                    Custo Oneda <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('senha')">
+                                    PDV (Cliente) <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('markup')">
+                                    Markup <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('marginPct')">
+                                    Margem % <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('totalCusto')">
+                                    Custo Lote <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('totalVenda')">
+                                    PDV Total <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-right cursor-pointer hover:text-white transition" onclick="sortTableBy('lucroTotal')">
+                                    Lucro Lote <i class="fa-solid fa-sort ml-1"></i>
+                                </th>
+                                <th class="p-3 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                            <!-- Rows loaded by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="p-3.5 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs" id="table-pagination">
+                    <div class="text-slate-400">
+                        Mostrando linha <span id="page-start" class="font-bold text-white">1</span> até <span id="page-end" class="font-bold text-white">50</span> de <span id="page-total" class="font-bold text-white">0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5" id="pagination-buttons"></div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- MAIN VIEW 5: CHARTS & METRICS -->
+        <main id="view-charts" class="view-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass p-5 rounded-2xl border border-slate-800 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-indigo-400"></i> Dispersão: Custo Oneda vs PDV (Cliente)
+                            </h3>
+                            <p class="text-xs text-slate-400">Cada ponto representa um produto/lote</p>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">PDV x Custo</span>
+                    </div>
+                    <div class="h-[320px]">
+                        <canvas id="chart-scatter"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass p-5 rounded-2xl border border-slate-800 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-chart-column text-cyan-400"></i> Distribuição de Volume por Faixa de PDV (Cliente)
+                            </h3>
+                            <p class="text-xs text-slate-400">Quantidade de peças por valor de venda</p>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-semibold">Peças por PDV</span>
+                    </div>
+                    <div class="h-[320px]">
+                        <canvas id="chart-price-distribution"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="glass p-5 rounded-2xl border border-slate-800 shadow-xl">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-chart-pie text-purple-400"></i> Volume por Tipo de Produto
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-4">Participação de cada tipo no volume total</p>
+                    <div class="h-[280px]">
+                        <canvas id="chart-categories"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass p-5 rounded-2xl border border-slate-800 shadow-xl lg:col-span-2">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-trophy text-amber-400"></i> Top 10 Produtos por PDV Total (Faturamento)
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-4">SKUs com maior potencial de receita (Qtde × PDV)</p>
+                    <div class="h-[280px]">
+                        <canvas id="chart-top-revenue"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- MAIN VIEW 6: MARKUP SIMULATOR -->
+        <main id="view-simulator" class="view-content hidden">
+            <div class="glass p-6 rounded-2xl border border-slate-800 max-w-4xl mx-auto shadow-2xl">
+                <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-800">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">Simulador Estratégico de PDV & Markup</h2>
+                        <p class="text-xs text-slate-400">Calcule o impacto financeiro de reajustes no PDV (Cliente) e margens alvo sobre toda a base de produtos.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="space-y-4">
+                        <label class="block text-xs font-semibold text-slate-300">Ajuste Global no PDV (Cliente) (%)</label>
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="sim-price-slider" min="-30" max="50" value="0" step="1" oninput="runSimulation()" class="w-full accent-indigo-500">
+                            <span id="sim-price-val" class="text-sm font-mono font-bold text-indigo-400 w-14 text-right">0%</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Simule aumentar ou diminuir o PDV de todos os produtos.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <label class="block text-xs font-semibold text-slate-300">Definir Markup Mínimo Alvo (Ex: 2.5x)</label>
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="sim-markup-slider" min="1.5" max="4.0" value="2.5" step="0.1" oninput="runSimulation()" class="w-full accent-amber-500">
+                            <span id="sim-markup-val" class="text-sm font-mono font-bold text-amber-400 w-14 text-right">2.5x</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Garante que nenhum item fique abaixo desse multiplicador.</p>
+                    </div>
+
+                    <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-800 flex flex-col justify-center">
+                        <span class="text-xs text-slate-400 font-medium">Modo de Simulação</span>
+                        <div class="flex items-center gap-2 mt-2">
+                            <button onclick="setSimMode('percent')" id="sim-btn-percent" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white flex-1 transition">Variação %</button>
+                            <button onclick="setSimMode('target_markup')" id="sim-btn-markup" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white flex-1 transition">Markup Fixo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-800">
+                    <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+                        <span class="text-xs text-slate-400 uppercase font-semibold">Novo PDV Total (Faturamento)</span>
+                        <div class="text-xl font-bold font-heading text-indigo-300 mt-1" id="sim-result-revenue">R$ 0,0M</div>
+                        <div class="text-xs text-slate-500 mt-1" id="sim-diff-revenue">Variação: R$ 0,00</div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+                        <span class="text-xs text-slate-400 uppercase font-semibold">Novo Lucro Bruto Total</span>
+                        <div class="text-xl font-bold font-heading text-emerald-300 mt-1" id="sim-result-profit">R$ 0,0M</div>
+                        <div class="text-xs text-slate-500 mt-1" id="sim-diff-profit">Variação: R$ 0,00</div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+                        <span class="text-xs text-slate-400 uppercase font-semibold">Nova Margem Média</span>
+                        <div class="text-xl font-bold font-heading text-amber-300 mt-1" id="sim-result-margin">0%</div>
+                        <div class="text-xs text-slate-500 mt-1" id="sim-diff-margin">Markup: 0.00x</div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- MAIN VIEW 7: PRODUCT COMPARATOR -->
+        <main id="view-comparator" class="view-content hidden">
+            <div class="glass p-6 rounded-2xl border border-slate-800 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-code-compare text-cyan-400"></i> Comparador de Produtos Lado a Lado
+                        </h2>
+                        <p class="text-xs text-slate-400">Compare fotos, Custos Oneda, PDV (Cliente), margens e volumes de até 4 produtos simultaneamente.</p>
+                    </div>
+                    <button onclick="clearComparison()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 text-xs font-semibold transition">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Limpar Comparador
+                    </button>
+                </div>
+
+                <div id="compare-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+                <div id="compare-empty" class="py-12 text-center">
+                    <i class="fa-solid fa-plus-circle text-4xl text-slate-700 mb-3"></i>
+                    <h4 class="text-sm font-semibold text-slate-300">Nenhum produto adicionado para comparar</h4>
+                    <p class="text-xs text-slate-500 mt-1">Nos cards ou na tabela, clique no botão <span class="text-cyan-400 font-semibold"><i class="fa-solid fa-code-compare"></i> Comparar</span> para adicionar modelos aqui.</p>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- Product Detail / Image Zoom Modal -->
+    <div id="modal-product" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="modal-content glass max-w-4xl w-full max-h-[95vh] overflow-y-auto rounded-3xl border border-slate-700/80 shadow-2xl p-6 relative">
+            <button onclick="closeProductModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-800/90 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+
+            <div id="modal-body">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
