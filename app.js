@@ -1982,3 +1982,194 @@ function exportToExcel() {
     const dateStr = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Oneda_Produtos_Custos_PDV_${dateStr}.xlsx`);
 }
+
+// =========================================================================
+// UPLOAD DE IMAGENS ENGINE (DRAG & DROP + API ENDPOINT)
+// =========================================================================
+let selectedUploadFiles = [];
+
+function openUploadModal() {
+    const modal = document.getElementById('modal-upload');
+    if (modal) {
+        modal.classList.add('open');
+        clearSelectedFiles();
+        setupDragAndDrop();
+    }
+}
+
+function closeUploadModal() {
+    const modal = document.getElementById('modal-upload');
+    if (modal) modal.classList.remove('open');
+}
+
+function setupDragAndDrop() {
+    const dropZone = document.getElementById('drop-zone');
+    if (!dropZone || dropZone.dataset.setup) return;
+    dropZone.dataset.setup = 'true';
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+            dropZone.classList.add('border-indigo-400', 'bg-indigo-950/40');
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+            dropZone.classList.remove('border-indigo-400', 'bg-indigo-950/40');
+        }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        handleFileSelect(files);
+    }, false);
+}
+
+function handleFileSelect(files) {
+    if (!files || files.length === 0) return;
+    
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.type.startsWith('image/') || file.name.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+            if (!selectedUploadFiles.some(f => f.name === file.name)) {
+                selectedUploadFiles.push(file);
+            }
+        }
+    }
+
+    renderSelectedUploadFiles();
+}
+
+function clearSelectedFiles() {
+    selectedUploadFiles = [];
+    const input = document.getElementById('file-input-upload');
+    if (input) input.value = '';
+    
+    const container = document.getElementById('upload-preview-container');
+    const list = document.getElementById('upload-files-list');
+    const progressBox = document.getElementById('upload-progress-box');
+    
+    if (container) container.classList.add('hidden');
+    if (list) list.innerHTML = '';
+    if (progressBox) progressBox.classList.add('hidden');
+}
+
+function renderSelectedUploadFiles() {
+    const container = document.getElementById('upload-preview-container');
+    const countLabel = document.getElementById('upload-file-count');
+    const list = document.getElementById('upload-files-list');
+
+    if (selectedUploadFiles.length === 0) {
+        if (container) container.classList.add('hidden');
+        return;
+    }
+
+    if (container) container.classList.remove('hidden');
+    if (countLabel) countLabel.textContent = selectedUploadFiles.length;
+
+    let html = '';
+    selectedUploadFiles.forEach((file, index) => {
+        const sizeKb = (file.size / 1024).toFixed(1);
+        const skuGuess = file.name.replace(/\.[^/.]+$/, "");
+
+        html += `
+            <div class="py-2 px-3 flex items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-2.5 overflow-hidden">
+                    <i class="fa-regular fa-image text-indigo-400 text-sm"></i>
+                    <div class="truncate">
+                        <span class="font-bold text-white font-mono block truncate">${file.name}</span>
+                        <span class="text-[10px] text-slate-400">SKU vinculado: <strong class="text-cyan-300 font-mono">${skuGuess}</strong> &bull; ${sizeKb} KB</span>
+                    </div>
+                </div>
+                <button onclick="removeSelectedFile(${index})" class="text-slate-500 hover:text-rose-400 transition p-1">
+                    <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+            </div>
+        `;
+    });
+
+    if (list) list.innerHTML = html;
+}
+
+function removeSelectedFile(index) {
+    selectedUploadFiles.splice(index, 1);
+    renderSelectedUploadFiles();
+}
+
+async function uploadImagesToServer() {
+    if (selectedUploadFiles.length === 0) {
+        alert('Selecione ao menos uma imagem para enviar.');
+        return;
+    }
+
+    const btn = document.getElementById('btn-submit-upload');
+    const progressBox = document.getElementById('upload-progress-box');
+    const statusText = document.getElementById('upload-status-text');
+    const percentText = document.getElementById('upload-percent-text');
+    const progressBar = document.getElementById('upload-progress-bar');
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Enviando...</span>`;
+    }
+    if (progressBox) progressBox.classList.remove('hidden');
+
+    const formData = new FormData();
+    selectedUploadFiles.forEach(file => {
+        formData.append('images', file, file.name);
+    });
+
+    try {
+        if (progressBar) progressBar.style.width = '60%';
+        if (percentText) percentText.textContent = '60%';
+
+        const response = await fetch('/api/upload-images', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error(`Erro no envio: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        
+        if (progressBar) progressBar.style.width = '100%';
+        if (percentText) percentText.textContent = '100%';
+        if (statusText) statusText.textContent = 'Imagens salvas com sucesso!';
+
+        setTimeout(() => {
+            showToast(`${selectedUploadFiles.length} foto(s) enviada(s) e vinculada(s) com sucesso!`);
+            closeUploadModal();
+            clearSelectedFiles();
+            
+            // Reload Google Sheets / data
+            syncGoogleSheets(false);
+            
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> <span>Confirmar e Salvar Imagens</span>`;
+            }
+        }, 800);
+
+    } catch (err) {
+        console.error('Upload Error:', err);
+        alert('Não foi possível enviar as imagens diretamente via API (servidor estático). O atalho da Área de Trabalho também está disponível para sincronizar com 2 cliques!');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> <span>Confirmar e Salvar Imagens</span>`;
+        }
+        if (progressBox) progressBox.classList.add('hidden');
+    }
+}
+

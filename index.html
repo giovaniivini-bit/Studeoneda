@@ -100,17 +100,21 @@
                 </button>
             </div>
 
-            <!-- Global Action buttons (Sync with Google Sheets, Excel, Print) -->
+            <!-- Global Action buttons (Upload Fotos, Sync with Google Sheets, Excel, Print) -->
             <div class="flex items-center gap-2">
+                <button onclick="openUploadModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/25" title="Enviar novas fotos de produtos para o sistema">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Enviar Fotos</span>
+                </button>
                 <button onclick="syncGoogleSheets(true)" id="btn-sync-sheets" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition shadow-lg shadow-emerald-600/25" title="Recarregar dados mais recentes da planilha do Google Drive">
                     <i class="fa-solid fa-rotate text-xs" id="sync-icon"></i>
-                    <span>Sincronizar Planilha</span>
+                    <span>Sincronizar</span>
                 </button>
                 <a href="https://docs.google.com/spreadsheets/d/1LzVJZX4CyOxFRUqRqbfYcICpGeZEpq1Qun54QbCsEr8/edit?usp=sharing" target="_blank" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 text-xs font-semibold transition" title="Abrir planilha no Google Drive para editar produtos">
                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                     <span>Planilha</span>
                 </a>
-                <button onclick="exportToExcel()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-semibold transition" title="Exportar dados filtrados para Excel">
+                <button onclick="exportToExcel()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-xs font-semibold transition" title="Exportar dados filtrados para Excel">
                     <i class="fa-solid fa-file-excel"></i>
                     <span>Excel</span>
                 </button>
@@ -651,6 +655,63 @@
             <div id="modal-body">
                 <!-- Loaded dynamically -->
             </div>
+        </div>
+    </div>
+
+    <!-- Upload Images Modal -->
+    <div id="modal-upload" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="modal-content glass max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-700/80 shadow-2xl p-6 relative">
+            <button onclick="closeUploadModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-800/90 text-slate-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+
+            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-800">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Enviar Novas Imagens para o Sistema</h3>
+                    <p class="text-xs text-slate-400">Adicione novas fotos/fichas de produtos. O sistema vincula automaticamente pelo código do SKU.</p>
+                </div>
+            </div>
+
+            <!-- Drag & Drop Zone -->
+            <div id="drop-zone" onclick="document.getElementById('file-input-upload').click()" class="border-2 border-dashed border-indigo-500/50 hover:border-indigo-400 rounded-2xl p-8 text-center cursor-pointer bg-slate-900/60 hover:bg-slate-900/90 transition flex flex-col items-center justify-center gap-2 group">
+                <input type="file" id="file-input-upload" multiple accept="image/*" class="hidden" onchange="handleFileSelect(this.files)">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-400 group-hover:scale-110 flex items-center justify-center text-2xl transition">
+                    <i class="fa-solid fa-images"></i>
+                </div>
+                <h4 class="text-sm font-bold text-white mt-1">Arraste as fotos dos produtos aqui</h4>
+                <p class="text-xs text-slate-400">ou clique para selecionar do computador</p>
+                <span class="text-[10px] text-slate-500 font-mono mt-1">Formatos suportados: .JPG, .JPEG, .PNG (Nome do arquivo = Código SKU)</span>
+            </div>
+
+            <!-- Selected Files Preview List -->
+            <div id="upload-preview-container" class="hidden mt-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-slate-300"><span id="upload-file-count">0</span> foto(s) selecionada(s):</span>
+                    <button onclick="clearSelectedFiles()" class="text-rose-400 hover:text-rose-300 text-xs font-semibold">Limpar seleção</button>
+                </div>
+
+                <div id="upload-files-list" class="max-h-48 overflow-y-auto divide-y divide-slate-800/80 bg-slate-900/80 rounded-xl p-2 border border-slate-800"></div>
+
+                <!-- Progress / Status Bar -->
+                <div id="upload-progress-box" class="hidden space-y-1.5 pt-2">
+                    <div class="flex justify-between text-xs font-mono">
+                        <span id="upload-status-text" class="text-cyan-400 font-bold">Enviando imagens...</span>
+                        <span id="upload-percent-text" class="text-white font-bold">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="upload-progress-bar" class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <button onclick="uploadImagesToServer()" id="btn-submit-upload" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Confirmar e Salvar Imagens</span>
+                </button>
+            </div>
+
         </div>
     </div>
 
